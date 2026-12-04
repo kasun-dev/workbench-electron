@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BarChart3, CalendarCheck, ClipboardCheck, PictureInPicture2, Play, Plus, Settings, Square, SquareKanban, Target, Wallet } from 'lucide-react';
+import { BarChart3, CalendarCheck, ClipboardCheck, HeartPulse, PictureInPicture2, Play, Plus, Settings, Square, SquareKanban, Target, Wallet } from 'lucide-react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { useNow } from '../hooks.js';
@@ -89,6 +89,10 @@ export default function Sidebar() {
           <Icon size={17} />{label}
         </button>
       ))}
+      <div className="nav-label">PERSONAL</div>
+      <button className={`nav-item ${view === 'health' ? 'active' : ''}`} onClick={() => setView('health')} title={`${isMac ? '⌘' : 'Ctrl'}+8`}>
+        <HeartPulse size={17} />Personal Health
+      </button>
       <div className="grow" />
       <TimerPanel />
     </aside>

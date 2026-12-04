@@ -2,12 +2,13 @@
 const { BrowserWindow, dialog } = require('electron');
 const fs = require('fs');
 const mongoose = require('mongoose');
-const { Task, TimeLog, LongTermGoal, Transaction, User } = require('../models');
+const { Task, TimeLog, LongTermGoal, Transaction, User, HealthProfile } = require('../models');
 const state = require('../state');
 const { handle, AppError, dateStr } = require('./helpers');
 const { stopRunning } = require('./timer');
 const { broadcast } = require('../events');
 const { summarizeTimeLogsForUser } = require('./ai');
+const { pickProfile } = require('./health');
 
 const pad = (n) => String(n).padStart(2, '0');
 const d10 = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -74,14 +75,15 @@ function registerDataHandlers() {
 
   // ---------- backup ----------
   handle('data:backup', async ({ userId, event }) => {
-    const [user, tasks, timeLogs, goals, transactions] = await Promise.all([
+    const [user, tasks, timeLogs, goals, transactions, healthProfile] = await Promise.all([
       User.findById(userId).lean(),
       Task.find({ user: userId }).lean(),
       TimeLog.find({ user: userId }).lean(),
       LongTermGoal.find({ user: userId }).lean(),
       Transaction.find({ user: userId }).lean(),
+      HealthProfile.findOne({ user: userId }).lean(),
     ]);
-    const data = { app: 'workbench', version: 1, exportedAt: new Date().toISOString(), preferences: user.preferences, tasks, timeLogs, goals, transactions };
+    const data = { app: 'workbench', version: 1, exportedAt: new Date().toISOString(), preferences: user.preferences, tasks, timeLogs, goals, transactions, healthProfile };
     const res = await saveFile(event, `workbench-backup-${d10(new Date())}.json`, JSON.stringify(data, null, 2), 'Workbench backup', 'json');
     return { ...res, counts: { tasks: tasks.length, timeLogs: timeLogs.length, goals: goals.length, transactions: transactions.length } };
   });
@@ -138,12 +140,20 @@ function registerDataHandlers() {
     ].find((doc) => doc.validateSync());
     if (bad) throw new AppError('The backup file contains invalid data, nothing was changed');
 
+    // Older backups have no health data: existing health records are then left untouched.
+    let health = null;
+    if (data.healthProfile) {
+      try { health = pickProfile(data.healthProfile); } catch { throw new AppError('The backup file contains invalid data, nothing was changed'); }
+    }
+
     await stopRunning(userId);
     await Promise.all([Task.deleteMany({ user: userId }), TimeLog.deleteMany({ user: userId }), LongTermGoal.deleteMany({ user: userId }), Transaction.deleteMany({ user: userId })]);
     if (tasks.length) await Task.insertMany(tasks);
     if (logs.length) await TimeLog.insertMany(logs);
     if (goals.length) await LongTermGoal.insertMany(goals);
     if (txs.length) await Transaction.insertMany(txs);
+
+    if (health) await HealthProfile.findOneAndUpdate({ user: userId }, { $set: health }, { upsert: true });
 
     const maxKey = Math.max(100, ...tasks.map((t) => Number(String(t.key).replace(/\D/g, '')) || 0));
     const me = await User.findById(userId).select('taskSeq');

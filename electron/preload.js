@@ -60,6 +60,11 @@ contextBridge.exposeInMainWorld('api', {
     delete: (id) => call('finance:delete', { id }),
     carryOver: (from, to) => call('finance:carryOver', { from, to }),
   },
+  health: {
+    get: () => call('health:get'),
+    preview: (p) => call('health:preview', p),
+    save: (p) => call('health:save', p),
+  },
   data: {
     exportTimesheet: (p) => call('export:timesheet', p),
     exportFinance: (month) => call('export:finance', { month }),
