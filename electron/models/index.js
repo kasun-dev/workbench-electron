@@ -5,5 +5,6 @@ module.exports = {
   LongTermGoal: require('./LongTermGoal'),
   Transaction: require('./Transaction'),
   HealthProfile: require('./HealthProfile'),
+  Food: require('./Food'),
   ...require('./constants'),
 };

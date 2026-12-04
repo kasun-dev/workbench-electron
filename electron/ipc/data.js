@@ -2,13 +2,14 @@
 const { BrowserWindow, dialog } = require('electron');
 const fs = require('fs');
 const mongoose = require('mongoose');
-const { Task, TimeLog, LongTermGoal, Transaction, User, HealthProfile } = require('../models');
+const { Task, TimeLog, LongTermGoal, Transaction, User, HealthProfile, Food } = require('../models');
 const state = require('../state');
 const { handle, AppError, dateStr } = require('./helpers');
 const { stopRunning } = require('./timer');
 const { broadcast } = require('../events');
 const { summarizeTimeLogsForUser } = require('./ai');
 const { pickProfile } = require('./health');
+const { pickFood } = require('./foods');
 
 const pad = (n) => String(n).padStart(2, '0');
 const d10 = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -75,15 +76,16 @@ function registerDataHandlers() {
 
   // ---------- backup ----------
   handle('data:backup', async ({ userId, event }) => {
-    const [user, tasks, timeLogs, goals, transactions, healthProfile] = await Promise.all([
+    const [user, tasks, timeLogs, goals, transactions, healthProfile, foods] = await Promise.all([
       User.findById(userId).lean(),
       Task.find({ user: userId }).lean(),
       TimeLog.find({ user: userId }).lean(),
       LongTermGoal.find({ user: userId }).lean(),
       Transaction.find({ user: userId }).lean(),
       HealthProfile.findOne({ user: userId }).lean(),
+      Food.find({ user: userId }).lean(),
     ]);
-    const data = { app: 'workbench', version: 1, exportedAt: new Date().toISOString(), preferences: user.preferences, tasks, timeLogs, goals, transactions, healthProfile };
+    const data = { app: 'workbench', version: 1, exportedAt: new Date().toISOString(), preferences: user.preferences, tasks, timeLogs, goals, transactions, healthProfile, foods };
     const res = await saveFile(event, `workbench-backup-${d10(new Date())}.json`, JSON.stringify(data, null, 2), 'Workbench backup', 'json');
     return { ...res, counts: { tasks: tasks.length, timeLogs: timeLogs.length, goals: goals.length, transactions: transactions.length } };
   });
@@ -142,8 +144,14 @@ function registerDataHandlers() {
 
     // Older backups have no health data: existing health records are then left untouched.
     let health = null;
+    let foods = null;
     if (data.healthProfile) {
       try { health = pickProfile(data.healthProfile); } catch { throw new AppError('The backup file contains invalid data, nothing was changed'); }
+    }
+
+    if (Array.isArray(data.foods)) {
+      try { foods = data.foods.map((x) => ({ ...pickFood(x), user: userId })); } catch { throw new AppError('The backup file contains invalid data, nothing was changed'); }
+      if (new Set(foods.map((x) => x.nameKey)).size !== foods.length) throw new AppError('The backup file contains invalid data, nothing was changed');
     }
 
     await stopRunning(userId);
@@ -154,6 +162,11 @@ function registerDataHandlers() {
     if (txs.length) await Transaction.insertMany(txs);
 
     if (health) await HealthProfile.findOneAndUpdate({ user: userId }, { $set: health }, { upsert: true });
+
+    if (foods) {
+      await Food.deleteMany({ user: userId });
+      if (foods.length) await Food.insertMany(foods);
+    }
 
     const maxKey = Math.max(100, ...tasks.map((t) => Number(String(t.key).replace(/\D/g, '')) || 0));
     const me = await User.findById(userId).select('taskSeq');

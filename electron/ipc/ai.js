@@ -981,4 +981,4 @@ Rough Notes: "${notes}"`,
   });
 }
 
-module.exports = { registerAiHandlers, summarizeTimeLogsForUser };
+module.exports = { registerAiHandlers, generateJson, summarizeTimeLogsForUser };

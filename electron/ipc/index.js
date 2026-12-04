@@ -10,6 +10,7 @@ const { registerDataHandlers } = require('./data');
 const { registerSystemHandlers } = require('./system');
 const { registerAiHandlers } = require('./ai');
 const { registerHealthHandlers } = require('./health');
+const { registerFoodHandlers } = require('./foods');
 
 module.exports = function registerIpc() {
   registerAuthHandlers();
@@ -24,4 +25,5 @@ module.exports = function registerIpc() {
   registerSystemHandlers();
   registerAiHandlers();
   registerHealthHandlers();
+  registerFoodHandlers();
 };

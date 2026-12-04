@@ -65,6 +65,12 @@ contextBridge.exposeInMainWorld('api', {
     preview: (p) => call('health:preview', p),
     save: (p) => call('health:save', p),
   },
+  foods: {
+    list: () => call('foods:list'),
+    estimate: (name) => call('foods:estimate', { name }),
+    save: (p) => call('foods:save', p),
+    delete: (id) => call('foods:delete', { id }),
+  },
   data: {
     exportTimesheet: (p) => call('export:timesheet', p),
     exportFinance: (month) => call('export:finance', { month }),

@@ -401,3 +401,11 @@ html.mini, html.mini body, html.mini #root { background: transparent; overflow: 
 .donut svg circle.dim { opacity: 0.35; }
 .hc { transition: transform .1s, border-color .1s; cursor: pointer; }
 .hc:hover:not(.blank) { transform: scale(1.45); outline: 1px solid var(--text); z-index: 2; position: relative; }
+/* ---------- personal health: foods ---------- */
+.food-table { width: 100%; border-collapse: collapse; }
+.food-table th { text-align: left; font: 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 0 8px 10px; }
+.food-table td { padding: 8px; border-top: 1px solid var(--border); }
+.food-badge { font: 10px var(--mono); border: 1px solid var(--border2); border-radius: 4px; padding: 2px 6px; color: var(--muted); }
+.field.food-grams { width: 80px; height: 28px; }
+.food-actions { white-space: nowrap; text-align: right; } .food-actions .icon-btn { display: inline-grid; margin-left: 6px; }
+.food-table td .meta { display: block; font-size: 11px; color: var(--faint); }
