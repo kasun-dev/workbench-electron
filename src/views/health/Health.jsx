@@ -3,10 +3,11 @@ import { Segmented, Topbar } from '../../components/ui.jsx';
 import Day from './Day.jsx';
 import Foods from './Foods.jsx';
 import GoalsProfile from './GoalsProfile.jsx';
+import Progress from './Progress.jsx';
 
 const TABS = [
   { id: 'today', label: 'Today' }, { id: 'plan', label: 'Meal plan' },
-  { id: 'foods', label: 'Foods' }, { id: 'goals', label: 'Goals & profile' },
+  { id: 'progress', label: 'Progress' }, { id: 'foods', label: 'Foods' }, { id: 'goals', label: 'Goals & profile' },
 ];
 
 // Personal Health stays self-contained: nothing here reads or writes work data.
@@ -19,6 +20,7 @@ export default function Health() {
       </Topbar>
       <div className="view">
         {(tab === 'today' || tab === 'plan') && <Day key={tab} mode={tab} />}
+        {tab === 'progress' && <Progress />}
         {tab === 'foods' && <Foods />}
         {tab === 'goals' && <GoalsProfile />}
       </div>

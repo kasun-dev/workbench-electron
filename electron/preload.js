@@ -80,6 +80,14 @@ contextBridge.exposeInMainWorld('api', {
     complete: (date, complete) => call('meals:complete', { date, complete }),
     window: (p) => call('meals:window', p),
   },
+  progress: {
+    get: () => call('progress:get'),
+    saveWeight: (p) => call('progress:saveWeight', p),
+    deleteWeight: (id) => call('progress:deleteWeight', { id }),
+    addExercise: (p) => call('progress:addExercise', p),
+    deleteExercise: (id) => call('progress:deleteExercise', { id }),
+    useAverageWeight: () => call('progress:useAverageWeight'),
+  },
   data: {
     exportTimesheet: (p) => call('export:timesheet', p),
     exportFinance: (month) => call('export:finance', { month }),

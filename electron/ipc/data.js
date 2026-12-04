@@ -2,7 +2,7 @@
 const { BrowserWindow, dialog } = require('electron');
 const fs = require('fs');
 const mongoose = require('mongoose');
-const { Task, TimeLog, LongTermGoal, Transaction, User, HealthProfile, Food, MealEntry, HealthDay } = require('../models');
+const { Task, TimeLog, LongTermGoal, Transaction, User, HealthProfile, Food, MealEntry, HealthDay, WeightLog, ExerciseLog } = require('../models');
 const state = require('../state');
 const { handle, AppError, dateStr } = require('./helpers');
 const { stopRunning } = require('./timer');
@@ -77,7 +77,7 @@ function registerDataHandlers() {
 
   // ---------- backup ----------
   handle('data:backup', async ({ userId, event }) => {
-    const [user, tasks, timeLogs, goals, transactions, healthProfile, foods, mealEntries, healthDays] = await Promise.all([
+    const [user, tasks, timeLogs, goals, transactions, healthProfile, foods, mealEntries, healthDays, weightLogs, exerciseLogs] = await Promise.all([
       User.findById(userId).lean(),
       Task.find({ user: userId }).lean(),
       TimeLog.find({ user: userId }).lean(),
@@ -87,8 +87,10 @@ function registerDataHandlers() {
       Food.find({ user: userId }).lean(),
       MealEntry.find({ user: userId }).lean(),
       HealthDay.find({ user: userId }).lean(),
+      WeightLog.find({ user: userId }).lean(),
+      ExerciseLog.find({ user: userId }).lean(),
     ]);
-    const data = { app: 'workbench', version: 1, exportedAt: new Date().toISOString(), preferences: user.preferences, tasks, timeLogs, goals, transactions, healthProfile, foods, mealEntries, healthDays };
+    const data = { app: 'workbench', version: 1, exportedAt: new Date().toISOString(), preferences: user.preferences, tasks, timeLogs, goals, transactions, healthProfile, foods, mealEntries, healthDays, weightLogs, exerciseLogs };
     const res = await saveFile(event, `workbench-backup-${d10(new Date())}.json`, JSON.stringify(data, null, 2), 'Workbench backup', 'json');
     return { ...res, counts: { tasks: tasks.length, timeLogs: timeLogs.length, goals: goals.length, transactions: transactions.length } };
   });
@@ -162,11 +164,13 @@ function registerDataHandlers() {
     for (const [Model, rows, fields] of [
       [MealEntry, data.mealEntries, ['date', 'slot', 'name', 'grams', 'kcal100', 'sodium100', 'eaten']],
       [HealthDay, data.healthDays, ['date', 'maintenance', 'target']],
+      [WeightLog, data.weightLogs, ['date', 'weightKg']],
+      [ExerciseLog, data.exerciseLogs, ['date', 'activity', 'minutes', 'kcal']],
     ]) {
       if (!Array.isArray(rows)) continue;
       const docs = rows.map((r) => ({ user: userId, ...Object.fromEntries(fields.map((k) => [k, r?.[k]])) }));
       if (docs.some((d) => new Model(d).validateSync())) throw new AppError('The backup file contains invalid data, nothing was changed');
-      if (Model === HealthDay && new Set(docs.map((d) => d.date)).size !== docs.length) throw new AppError('The backup file contains invalid data, nothing was changed');
+      if ((Model === HealthDay || Model === WeightLog) && new Set(docs.map((d) => d.date)).size !== docs.length) throw new AppError('The backup file contains invalid data, nothing was changed');
       restored.push([Model, docs]);
     }
 

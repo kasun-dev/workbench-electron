@@ -8,5 +8,7 @@ module.exports = {
   Food: require('./Food'),
   MealEntry: require('./MealEntry'),
   HealthDay: require('./HealthDay'),
+  WeightLog: require('./WeightLog'),
+  ExerciseLog: require('./ExerciseLog'),
   ...require('./constants'),
 };
