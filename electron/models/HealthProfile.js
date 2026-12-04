@@ -15,6 +15,8 @@ const HealthProfileSchema = new Schema(
     goalType: { type: String, enum: ['lose', 'gain', 'maintain'], required: true },
     targetWeightKg: num(30, 350),
     kgPerMonth: num(0, 8),
+    eatStart: { type: String, default: '' },
+    eatEnd: { type: String, default: '' },
   },
   { timestamps: true }
 );

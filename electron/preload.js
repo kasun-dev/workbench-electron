@@ -71,6 +71,15 @@ contextBridge.exposeInMainWorld('api', {
     save: (p) => call('foods:save', p),
     delete: (id) => call('foods:delete', { id }),
   },
+  meals: {
+    day: (date) => call('meals:day', { date }),
+    add: (p) => call('meals:add', p),
+    update: (p) => call('meals:update', p),
+    delete: (id) => call('meals:delete', { id }),
+    copy: (from, to) => call('meals:copy', { from, to }),
+    complete: (date, complete) => call('meals:complete', { date, complete }),
+    window: (p) => call('meals:window', p),
+  },
   data: {
     exportTimesheet: (p) => call('export:timesheet', p),
     exportFinance: (month) => call('export:finance', { month }),

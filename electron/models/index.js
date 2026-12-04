@@ -6,5 +6,7 @@ module.exports = {
   Transaction: require('./Transaction'),
   HealthProfile: require('./HealthProfile'),
   Food: require('./Food'),
+  MealEntry: require('./MealEntry'),
+  HealthDay: require('./HealthDay'),
   ...require('./constants'),
 };

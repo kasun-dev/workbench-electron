@@ -2,7 +2,7 @@
 const { BrowserWindow, dialog } = require('electron');
 const fs = require('fs');
 const mongoose = require('mongoose');
-const { Task, TimeLog, LongTermGoal, Transaction, User, HealthProfile, Food } = require('../models');
+const { Task, TimeLog, LongTermGoal, Transaction, User, HealthProfile, Food, MealEntry, HealthDay } = require('../models');
 const state = require('../state');
 const { handle, AppError, dateStr } = require('./helpers');
 const { stopRunning } = require('./timer');
@@ -10,6 +10,7 @@ const { broadcast } = require('../events');
 const { summarizeTimeLogsForUser } = require('./ai');
 const { pickProfile } = require('./health');
 const { pickFood } = require('./foods');
+const { checkWindow } = require('../dayRules');
 
 const pad = (n) => String(n).padStart(2, '0');
 const d10 = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -76,7 +77,7 @@ function registerDataHandlers() {
 
   // ---------- backup ----------
   handle('data:backup', async ({ userId, event }) => {
-    const [user, tasks, timeLogs, goals, transactions, healthProfile, foods] = await Promise.all([
+    const [user, tasks, timeLogs, goals, transactions, healthProfile, foods, mealEntries, healthDays] = await Promise.all([
       User.findById(userId).lean(),
       Task.find({ user: userId }).lean(),
       TimeLog.find({ user: userId }).lean(),
@@ -84,8 +85,10 @@ function registerDataHandlers() {
       Transaction.find({ user: userId }).lean(),
       HealthProfile.findOne({ user: userId }).lean(),
       Food.find({ user: userId }).lean(),
+      MealEntry.find({ user: userId }).lean(),
+      HealthDay.find({ user: userId }).lean(),
     ]);
-    const data = { app: 'workbench', version: 1, exportedAt: new Date().toISOString(), preferences: user.preferences, tasks, timeLogs, goals, transactions, healthProfile, foods };
+    const data = { app: 'workbench', version: 1, exportedAt: new Date().toISOString(), preferences: user.preferences, tasks, timeLogs, goals, transactions, healthProfile, foods, mealEntries, healthDays };
     const res = await saveFile(event, `workbench-backup-${d10(new Date())}.json`, JSON.stringify(data, null, 2), 'Workbench backup', 'json');
     return { ...res, counts: { tasks: tasks.length, timeLogs: timeLogs.length, goals: goals.length, transactions: transactions.length } };
   });
@@ -146,12 +149,25 @@ function registerDataHandlers() {
     let health = null;
     let foods = null;
     if (data.healthProfile) {
-      try { health = pickProfile(data.healthProfile); } catch { throw new AppError('The backup file contains invalid data, nothing was changed'); }
+      try { health = { ...pickProfile(data.healthProfile), ...checkWindow(data.healthProfile.eatStart, data.healthProfile.eatEnd) }; } catch { throw new AppError('The backup file contains invalid data, nothing was changed'); }
     }
 
     if (Array.isArray(data.foods)) {
       try { foods = data.foods.map((x) => ({ ...pickFood(x), user: userId })); } catch { throw new AppError('The backup file contains invalid data, nothing was changed'); }
       if (new Set(foods.map((x) => x.nameKey)).size !== foods.length) throw new AppError('The backup file contains invalid data, nothing was changed');
+    }
+
+    // Meals and completed days are each replaced only when the backup contains them.
+    const restored = [];
+    for (const [Model, rows, fields] of [
+      [MealEntry, data.mealEntries, ['date', 'slot', 'name', 'grams', 'kcal100', 'sodium100', 'eaten']],
+      [HealthDay, data.healthDays, ['date', 'maintenance', 'target']],
+    ]) {
+      if (!Array.isArray(rows)) continue;
+      const docs = rows.map((r) => ({ user: userId, ...Object.fromEntries(fields.map((k) => [k, r?.[k]])) }));
+      if (docs.some((d) => new Model(d).validateSync())) throw new AppError('The backup file contains invalid data, nothing was changed');
+      if (Model === HealthDay && new Set(docs.map((d) => d.date)).size !== docs.length) throw new AppError('The backup file contains invalid data, nothing was changed');
+      restored.push([Model, docs]);
     }
 
     await stopRunning(userId);
@@ -166,6 +182,11 @@ function registerDataHandlers() {
     if (foods) {
       await Food.deleteMany({ user: userId });
       if (foods.length) await Food.insertMany(foods);
+    }
+
+    for (const [Model, docs] of restored) {
+      await Model.deleteMany({ user: userId });
+      if (docs.length) await Model.insertMany(docs);
     }
 
     const maxKey = Math.max(100, ...tasks.map((t) => Number(String(t.key).replace(/\D/g, '')) || 0));
